@@ -1,0 +1,197 @@
+exporters:
+  otlphttp/signoz:
+    endpoint: ${env:SIGNOZ_INGESTION_ENDPOINT}
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:23133
+    path: /healthz
+processors:
+  batch:
+    send_batch_max_size: 2048
+    send_batch_size: 1000
+    timeout: 10s
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 4000
+    spike_limit_mib: 800
+  resourcedetection:
+    detectors:
+    - env
+    - system
+    - docker
+    override: false
+    system:
+      hostname_sources:
+      - os
+    timeout: 2s
+receivers:
+  docker_stats:
+    api_version: "1.44"
+    collection_interval: 30s
+    container_labels_to_metric_labels:
+      com.docker.compose.project: docker.compose.project
+      com.docker.compose.service: docker.compose.service
+    endpoint: unix:///var/run/docker.sock
+    metrics:
+      container.blockio.io_service_bytes_recursive:
+        enabled: true
+      container.cpu.utilization:
+        enabled: true
+      container.memory.percent:
+        enabled: true
+      container.memory.usage.limit:
+        enabled: true
+      container.memory.usage.total:
+        enabled: true
+      container.network.io.usage.rx_bytes:
+        enabled: true
+      container.network.io.usage.rx_dropped:
+        enabled: true
+      container.network.io.usage.tx_bytes:
+        enabled: true
+      container.network.io.usage.tx_dropped:
+        enabled: true
+    timeout: 20s
+  # 仅采集 Docker 默认目录中的 json-file 日志，从新写入的内容开始。
+  filelog:
+    include:
+    - /var/lib/docker/containers/*/*-json.log
+    include_file_name: false
+    include_file_path: true
+    operators:
+    - add_metadata_from_filepath: false
+      format: docker
+      id: container-parser
+      type: container
+    - on_error: send
+      parse_from: attributes["log.file.path"]
+      regex: /var/lib/docker/containers/(?P<container_id>[a-f0-9]{64})/
+      type: regex_parser
+    - from: attributes.container_id
+      on_error: send_quiet
+      to: resource["container.id"]
+      type: move
+    start_at: end
+  hostmetrics:
+    collection_interval: 30s
+    root_path: /hostfs
+    scrapers:
+      cpu: {}
+      disk:
+        exclude:
+          devices:
+          - ^ram\d+$
+          - ^zram\d+$
+          - ^loop\d+$
+          - ^fd\d+$
+          - ^hd[a-z]\d+$
+          - ^sd[a-z]\d+$
+          - ^vd[a-z]\d+$
+          - ^xvd[a-z]\d+$
+          - ^nvme\d+n\d+p\d+$
+          match_type: regexp
+      filesystem:
+        exclude_fs_types:
+          fs_types:
+          - autofs
+          - binfmt_misc
+          - bpf
+          - cgroup2
+          - configfs
+          - debugfs
+          - devpts
+          - devtmpfs
+          - fusectl
+          - hugetlbfs
+          - iso9660
+          - mqueue
+          - nsfs
+          - overlay
+          - proc
+          - procfs
+          - pstore
+          - rpc_pipefs
+          - securityfs
+          - selinuxfs
+          - squashfs
+          - sysfs
+          - tracefs
+          match_type: strict
+        exclude_mount_points:
+          match_type: regexp
+          mount_points:
+          - /dev/*
+          - /proc/*
+          - /sys/*
+          - /run/credentials/*
+          - /run/k3s/containerd/*
+          - /var/lib/docker/*
+          - /var/lib/containers/storage/*
+          - /var/lib/kubelet/*
+          - /snap/*
+      load: {}
+      memory: {}
+      network:
+        exclude:
+          interfaces:
+          - ^veth.*$
+          - ^docker.*$
+          - ^br-.*$
+          - ^flannel.*$
+          - ^cali.*$
+          - ^cbr.*$
+          - ^cni.*$
+          - ^dummy.*$
+          - ^tailscale.*$
+          - ^lo$
+          match_type: regexp
+      nfs: {}
+      paging: {}
+      processes: {}
+      system: {}
+  otlp/grpc:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:14317
+        max_recv_msg_size_mib: 16
+  otlp/http:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:14318
+service:
+  extensions:
+  - health_check
+  pipelines:
+    logs:
+      exporters:
+      - otlphttp/signoz
+      processors:
+      - memory_limiter
+      - resourcedetection
+      - batch
+      receivers:
+      - otlp/http
+      - otlp/grpc
+      - filelog
+    metrics:
+      exporters:
+      - otlphttp/signoz
+      processors:
+      - memory_limiter
+      - resourcedetection
+      - batch
+      receivers:
+      - otlp/http
+      - otlp/grpc
+      - docker_stats
+      - hostmetrics
+    traces:
+      exporters:
+      - otlphttp/signoz
+      processors:
+      - memory_limiter
+      - resourcedetection
+      - batch
+      receivers:
+      - otlp/http
+      - otlp/grpc

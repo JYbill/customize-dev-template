@@ -1,0 +1,54 @@
+services:
+  tailscale:
+    image: ghcr.io/tailscale/tailscale:latest
+    container_name: tailscale
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: "${TS_HOSTNAME:-derp-node}"
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_EXTRA_ARGS: "--accept-routes=false"
+      TS_STATE_DIR: "/var/lib/tailscale"
+      TS_SOCKET: "/var/run/tailscale/tailscaled.sock"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - tailscale-run:/var/run/tailscale
+    healthcheck:
+      test: ["CMD", "tailscale", "ip", "-4"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  derper:
+    depends_on:
+      tailscale:
+        condition: service_healthy
+    image: ghcr.io/kaaanata/derper:latest
+    container_name: derper
+    restart: unless-stopped
+    ports:
+      # derpMap 需设置 DERPPort: 8443、STUNPort: 3480。
+      - "8443:443/tcp"
+      - "3480:3478/udp"
+    environment:
+      # 使用前将该域名解析到此服务器公网 IP。
+      DERP_DOMAIN: "${DERP_DOMAIN:?请设置中继域名}"
+      DERP_CERT_MODE: manual
+      DERP_CERT_DIR: /app/certs
+      DERP_ADDR: ":443"
+      DERP_HTTP_PORT: "-1"
+      DERP_VERIFY_CLIENTS: "true"
+      DERP_STUN: "true"
+      DERP_STUN_PORT: "3478"
+    volumes:
+      # 手动模式要求容器内文件名与 DERP_DOMAIN 一致。
+      # 更新证书后执行 docker compose up -d --force-recreate derper。
+      - ${DERP_HOST_CERT_DIR:?请设置宿主机证书目录}/cert.pem:/app/certs/${DERP_DOMAIN}.crt:ro
+      - ${DERP_HOST_CERT_DIR:?请设置宿主机证书目录}/cert.key:/app/certs/${DERP_DOMAIN}.key:ro
+      - ./data:/var/lib/derper
+      - tailscale-run:/var/run/tailscale:ro
+
+volumes:
+  tailscale-state:
+  tailscale-run:

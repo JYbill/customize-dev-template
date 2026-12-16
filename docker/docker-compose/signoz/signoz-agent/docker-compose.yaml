@@ -1,0 +1,17 @@
+services:
+  collector-agent:
+    container_name: signoz-agent
+    image: otel/opentelemetry-collector-contrib:0.139.0
+    restart: unless-stopped
+    network_mode: host
+    uts: host
+    user: "0:0"
+    command: ["--config=/etc/collector/agent/agent.yaml"]
+    environment:
+      OTEL_COLLECTOR_ROLE: agent
+      SIGNOZ_INGESTION_ENDPOINT: "${SIGNOZ_INGESTION_ENDPOINT:-http://127.0.0.1:4318}"
+    volumes:
+      - ./agent.yaml:/etc/collector/agent/agent.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /:/hostfs:ro

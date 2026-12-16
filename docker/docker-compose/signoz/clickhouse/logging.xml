@@ -1,0 +1,34 @@
+<clickhouse>
+  <logger>
+    <level>warning</level>
+    <formatting>
+      <type>json</type>
+    </formatting>
+    <log>/var/log/clickhouse-server/clickhouse-server.log</log>
+    <errorlog>/var/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+    <size>20M</size>
+    <count>3</count>
+    <console>1</console>
+  </logger>
+  <query_log>
+    <database>system</database>
+    <table>query_log</table>
+    <partition_by>event_date</partition_by>
+    <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+  </query_log>
+  <part_log>
+    <database>system</database>
+    <table>part_log</table>
+    <partition_by>event_date</partition_by>
+    <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+  </part_log>
+  <crash_log>
+    <database>system</database>
+    <table>crash_log</table>
+    <partition_by>event_date</partition_by>
+    <flush_interval_milliseconds>1000</flush_interval_milliseconds>
+    <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+  </crash_log>
+</clickhouse>
