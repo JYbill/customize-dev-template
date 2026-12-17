@@ -1,4 +1,5 @@
 <clickhouse>
+  <listen_host>0.0.0.0</listen_host>
   <http_port>8123</http_port>
   <tcp_port>9000</tcp_port>
   <mysql_port>9004</mysql_port>
@@ -129,8 +130,4 @@
     <anonymize>false</anonymize>
     <endpoint>https://6f33034cfe684dd7a3ab9875e57b1c8d@o388870.ingest.sentry.io/5226277</endpoint>
   </send_crash_reports>
-  <merge_tree_metadata_cache>
-    <lru_cache_size>268435456</lru_cache_size>
-    <continue_if_corrupted>true</continue_if_corrupted>
-  </merge_tree_metadata_cache>
 </clickhouse>

@@ -12,11 +12,21 @@
     <default>
       <password />
       <networks>
-        <ip>::/0</ip>
+        <ip>127.0.0.1</ip>
+        <ip>::1</ip>
+        <host>clickhouse</host>
       </networks>
       <profile>default</profile>
       <quota>default</quota>
     </default>
+    <signoz>
+      <password from_env="SIGNOZ_CH_PASSWORD"/>
+      <networks>
+        <ip from_env="SIGNOZ_APP_IP"/>
+      </networks>
+      <profile>default</profile>
+      <quota>default</quota>
+    </signoz>
   </users>
   <quotas>
     <default>

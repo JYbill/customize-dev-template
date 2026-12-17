@@ -2,10 +2,16 @@ exporters:
   otlphttp/signoz:
     endpoint: ${env:SIGNOZ_INGESTION_ENDPOINT}
 extensions:
+  docker_observer:
+    include_all_containers: true
   health_check:
     endpoint: 127.0.0.1:23133
     path: /healthz
 processors:
+  filter/milvus_info:
+    error_mode: ignore
+    log_conditions:
+      - 'resource.attributes["container.name"] == "milvus2_6-standalone" and log.attributes["log.file.path"] != nil and IsString(log.body) and IsMatch(log.body, "^[[][0-9/:. +TZ-]+[]] [[]INFO[]]")'
   batch:
     send_batch_max_size: 2048
     send_batch_size: 1000
@@ -53,25 +59,25 @@ receivers:
         enabled: true
     timeout: 20s
   # 仅采集 Docker 默认目录中的 json-file 日志，从新写入的内容开始。
-  filelog:
-    include:
-    - /var/lib/docker/containers/*/*-json.log
-    include_file_name: false
-    include_file_path: true
-    operators:
-    - add_metadata_from_filepath: false
-      format: docker
-      id: container-parser
-      type: container
-    - on_error: send
-      parse_from: attributes["log.file.path"]
-      regex: /var/lib/docker/containers/(?P<container_id>[a-f0-9]{64})/
-      type: regex_parser
-    - from: attributes.container_id
-      on_error: send_quiet
-      to: resource["container.id"]
-      type: move
-    start_at: end
+  receiver_creator:
+    watch_observers: [docker_observer]
+    receivers:
+      filelog/docker:
+        rule: 'type == "container" and port == 0'
+        resource_attributes:
+          service.name: '`name`'
+          container.name: '`name`'
+          container.id: '`container_id`'
+        config:
+          include:
+            - '/var/lib/docker/containers/`container_id`/`container_id`-json.log'
+          include_file_name: false
+          include_file_path: true
+          start_at: end
+          operators:
+            - type: container
+              format: docker
+              add_metadata_from_filepath: false
   hostmetrics:
     collection_interval: 30s
     root_path: /hostfs
@@ -145,7 +151,6 @@ receivers:
           - ^tailscale.*$
           - ^lo$
           match_type: regexp
-      nfs: {}
       paging: {}
       processes: {}
       system: {}
@@ -161,6 +166,7 @@ receivers:
 service:
   extensions:
   - health_check
+  - docker_observer
   pipelines:
     logs:
       exporters:
@@ -168,11 +174,12 @@ service:
       processors:
       - memory_limiter
       - resourcedetection
+      - filter/milvus_info
       - batch
       receivers:
       - otlp/http
       - otlp/grpc
-      - filelog
+      - receiver_creator
     metrics:
       exporters:
       - otlphttp/signoz

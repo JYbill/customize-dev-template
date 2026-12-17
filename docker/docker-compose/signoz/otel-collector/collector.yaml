@@ -24,6 +24,24 @@ receivers:
             labels:
               job_name: otel-collector
 processors:
+  signozlogsnormalizer: {}
+  signozspanmapper:
+    groups: []
+  signozllmpricing:
+    attrs:
+      model: gen_ai.request.model
+      in: gen_ai.usage.input_tokens
+      out: gen_ai.usage.output_tokens
+      cache_read: gen_ai.usage.cache_read.input_tokens
+      cache_write: gen_ai.usage.cache_creation.input_tokens
+    default_pricing:
+      rules: []
+    output_attrs:
+      in: signoz.gen_ai.usage.input_tokens.cost
+      out: signoz.gen_ai.usage.output_tokens.cost
+      cache_read: signoz.gen_ai.usage.cache_read.input_tokens.cost
+      cache_write: signoz.gen_ai.usage.cache_write.input_tokens.cost
+      total: signoz.gen_ai.usage.tokens.cost
   batch:
     send_batch_size: 10000
     send_batch_max_size: 11000
@@ -64,24 +82,24 @@ extensions:
     endpoint: 0.0.0.0:1777
 exporters:
   clickhousetraces:
-    datasource: tcp://clickhouse:9000/signoz_traces
+    datasource: tcp://signoz:${env:SIGNOZ_CH_PASSWORD}@${env:SIGNOZ_CH_HOST}:19001/signoz_traces
     low_cardinal_exception_grouping: false
     use_new_schema: true
   signozclickhousemetrics:
-    dsn: tcp://clickhouse:9000/signoz_metrics
+    dsn: tcp://signoz:${env:SIGNOZ_CH_PASSWORD}@${env:SIGNOZ_CH_HOST}:19001/signoz_metrics
   clickhouselogsexporter:
-    dsn: tcp://clickhouse:9000/signoz_logs
+    dsn: tcp://signoz:${env:SIGNOZ_CH_PASSWORD}@${env:SIGNOZ_CH_HOST}:19001/signoz_logs
     timeout: 10s
     use_new_schema: true
   signozclickhousemeter:
-    dsn: tcp://clickhouse:9000/signoz_meter
+    dsn: tcp://signoz:${env:SIGNOZ_CH_PASSWORD}@${env:SIGNOZ_CH_HOST}:19001/signoz_meter
     timeout: 45s
     sending_queue:
       enabled: false
   metadataexporter:
     cache:
       provider: in_memory
-    dsn: tcp://clickhouse:9000/signoz_metadata
+    dsn: tcp://signoz:${env:SIGNOZ_CH_PASSWORD}@${env:SIGNOZ_CH_HOST}:19001/signoz_metadata
     enabled: true
     timeout: 45s
 service:
@@ -94,7 +112,7 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [signozspanmetrics/delta, batch]
+      processors: [signozspanmetrics/delta, signozspanmapper, signozllmpricing, batch]
       exporters: [clickhousetraces, metadataexporter, signozmeter]
     metrics:
       receivers: [otlp]
@@ -106,7 +124,7 @@ service:
       exporters: [signozclickhousemetrics, metadataexporter, signozmeter]
     logs:
       receivers: [otlp]
-      processors: [batch]
+      processors: [signozlogsnormalizer, batch]
       exporters: [clickhouselogsexporter, metadataexporter, signozmeter]
     metrics/meter:
       receivers: [signozmeter]

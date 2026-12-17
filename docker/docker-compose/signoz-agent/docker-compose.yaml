@@ -1,0 +1,22 @@
+# 每台主机单独部署，SIGNOZ_HOST_NAME 填唯一主机名。
+# 远程上报时将 SIGNOZ_INGESTION_ENDPOINT 设为 http://应用端内网IP:4318。
+# 自定义 Docker 数据目录时，DOCKER_CONTAINERS_DIR 填其中的 containers 目录。
+# agent.yaml 的 INFO 过滤规则只匹配 milvus2_6-standalone，部署时核对实际容器名。
+services:
+  collector-agent:
+    container_name: signoz-agent
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    restart: unless-stopped
+    network_mode: host
+    uts: host
+    user: "0:0"
+    command: ["--config=/etc/collector/agent/agent.yaml"]
+    environment:
+      OTEL_COLLECTOR_ROLE: agent
+      OTEL_RESOURCE_ATTRIBUTES: host.name=${SIGNOZ_HOST_NAME:?请设置主机名}
+      SIGNOZ_INGESTION_ENDPOINT: "${SIGNOZ_INGESTION_ENDPOINT:-http://127.0.0.1:4318}"
+    volumes:
+      - ./agent.yaml:/etc/collector/agent/agent.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${DOCKER_CONTAINERS_DIR:-/var/lib/docker/containers}:/var/lib/docker/containers:ro
+      - /:/hostfs:ro

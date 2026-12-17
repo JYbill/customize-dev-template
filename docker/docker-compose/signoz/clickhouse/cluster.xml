@@ -9,7 +9,7 @@
     <cluster>
       <shard>
         <replica>
-          <host>clickhouse</host>
+          <host>127.0.0.1</host>
           <port>9000</port>
         </replica>
       </shard>

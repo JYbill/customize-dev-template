@@ -1,130 +1,11 @@
+# 应用端在 ClickHouse 健康后执行 docker compose up -d。
+# 两端的 SIGNOZ_CH_HOST 和 SIGNOZ_CH_PASSWORD 要一致。密码用于连接串，建议使用随机十六进制字符串。
 services:
-  zookeeper:
-    container_name: signoz-zookeeper
-    restart: unless-stopped
-    image: signoz/zookeeper:3.7.1
-    user: root
-    labels:
-      signoz.io/scrape: "true"
-      signoz.io/port: "9141"
-      signoz.io/path: "/metrics"
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - curl -s -m 2 http://localhost:8080/commands/ruok | grep error | grep null
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    volumes:
-      - zookeeper:/bitnami/zookeeper
-    environment:
-      - ZOO_SERVER_ID=1
-      - ALLOW_ANONYMOUS_LOGIN=yes
-      - ZOO_AUTOPURGE_INTERVAL=1
-      - ZOO_ENABLE_PROMETHEUS_METRICS=yes
-      - ZOO_PROMETHEUS_METRICS_PORT_NUMBER=9141
-  clickhouse:
-    container_name: signoz-clickhouse
-    restart: unless-stopped
-    image: clickhouse/clickhouse-server:25.5.6
-    tty: true
-    labels:
-      signoz.io/scrape: "true"
-      signoz.io/port: "9363"
-      signoz.io/path: "/metrics"
-    depends_on:
-      zookeeper:
-        condition: service_healthy
-    healthcheck:
-      test:
-        - CMD
-        - wget
-        - --spider
-        - -q
-        - 127.0.0.1:8123/ping
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    ulimits:
-      nproc: 65535
-      nofile:
-        soft: 262144
-        hard: 262144
-    environment:
-      - CLICKHOUSE_SKIP_USER_SETUP=1
-    volumes:
-      - ./clickhouse/user_scripts:/opt/signoz/user_scripts:ro
-      - clickhouse:/var/lib/clickhouse
-      - clickhouse_logs:/var/log/clickhouse-server
-      - ./clickhouse/config.xml:/etc/clickhouse-server/config.xml:ro
-      - ./clickhouse/users.xml:/etc/clickhouse-server/users.xml:ro
-      - ./clickhouse/custom-function.xml:/etc/clickhouse-server/custom-function.xml:ro
-      - ./clickhouse/cluster.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
-      - ./clickhouse/logging.xml:/etc/clickhouse-server/config.d/logging.xml:ro
-
-  signoz:
-    container_name: signoz-server
-    restart: unless-stopped
-    depends_on:
-      clickhouse:
-        condition: service_healthy
-    image: signoz/signoz:v0.129.0
-    ports:
-      - "8080:8080"
-    volumes:
-      - sqlite:/var/lib/signoz/
-    environment:
-      - SIGNOZ_ALERTMANAGER_PROVIDER=signoz
-      - SIGNOZ_TELEMETRYSTORE_CLICKHOUSE_DSN=tcp://clickhouse:9000
-      - SIGNOZ_SQLSTORE_SQLITE_PATH=/var/lib/signoz/signoz.db
-      - SIGNOZ_TOKENIZER_JWT_SECRET=${SIGNOZ_JWT_SECRET:?请设置随机长密钥}
-    healthcheck:
-      test:
-        - CMD
-        - wget
-        - --spider
-        - -q
-        - localhost:8080/api/v1/health
-      interval: 30s
-      timeout: 5s
-      retries: 3
-  otel-collector:
-    container_name: signoz-otel-collector
-    restart: unless-stopped
-    depends_on:
-      clickhouse:
-        condition: service_healthy
-    image: signoz/signoz-otel-collector:v0.144.5
-    entrypoint:
-      - /bin/sh
-    command:
-      - -c
-      - |
-        /signoz-otel-collector migrate sync check &&
-        /signoz-otel-collector --config=/etc/otel-collector-config.yaml --manager-config=/etc/manager-config.yaml --copy-path=/var/tmp/collector-config.yaml
-    volumes:
-      - ./otel-collector/collector.yaml:/etc/otel-collector-config.yaml:ro
-      - ./otel-collector/manager.yaml:/etc/manager-config.yaml:ro
-    environment:
-      - OTEL_RESOURCE_ATTRIBUTES=host.name=signoz-host,os.type=linux
-      - LOW_CARDINAL_EXCEPTION_GROUPING=false
-      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_DSN=tcp://clickhouse:9000
-      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_CLUSTER=cluster
-      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_REPLICATION=true
-      - SIGNOZ_OTEL_COLLECTOR_TIMEOUT=10m
-    ports:
-      - "4317:4317"
-      - "4318:4318"
-      - "13133:13133"
-      - "1777:1777"
   signoz-telemetrystore-migrator:
     container_name: signoz-telemetrystore-migrator
-    depends_on:
-      clickhouse:
-        condition: service_healthy
-    image: signoz/signoz-otel-collector:v0.144.5
+    image: signoz/signoz-otel-collector:v0.144.20
     environment:
-      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_DSN=tcp://clickhouse:9000
+      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_DSN=tcp://signoz:${SIGNOZ_CH_PASSWORD:?请设置SIGNOZ_CH_PASSWORD}@${SIGNOZ_CH_HOST:?请设置数据库内网IP}:19001
       - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_CLUSTER=cluster
       - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_REPLICATION=true
       - SIGNOZ_OTEL_COLLECTOR_TIMEOUT=10m
@@ -138,12 +19,69 @@ services:
         /signoz-otel-collector migrate async up
     restart: on-failure
 
-networks:
-  default:
-    name: signoz-net
+  signoz:
+    container_name: signoz-server
+    restart: unless-stopped
+    image: signoz/signoz:v0.155.0
+    ports:
+      - 18080:8080
+    volumes:
+      - sqlite:/var/lib/signoz/
+    environment:
+      - SIGNOZ_ALERTMANAGER_PROVIDER=signoz
+      - SIGNOZ_USER_ROOT_ENABLED=true
+      - SIGNOZ_USER_ROOT_ORG_NAME=default
+      - SIGNOZ_USER_ROOT_EMAIL=${SIGNOZ_USER_ROOT_EMAIL:?请设置管理员邮箱}
+      - SIGNOZ_USER_ROOT_PASSWORD=${SIGNOZ_USER_ROOT_PASSWORD:?请设置管理员密码}
+      - SIGNOZ_TELEMETRYSTORE_CLICKHOUSE_DSN=tcp://signoz:${SIGNOZ_CH_PASSWORD:?请设置SIGNOZ_CH_PASSWORD}@${SIGNOZ_CH_HOST:?请设置数据库内网IP}:19001
+      - SIGNOZ_SQLSTORE_SQLITE_PATH=/var/lib/signoz/signoz.db
+      - SIGNOZ_TOKENIZER_PROVIDER=jwt
+      - SIGNOZ_TOKENIZER_JWT_SECRET=${SIGNOZ_JWT_SECRET:?请设置随机长密钥}
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --spider
+        - -q
+        - localhost:8080/api/v1/health
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      signoz-telemetrystore-migrator:
+        condition: service_completed_successfully
+
+  otel-collector:
+    container_name: signoz-otel-collector
+    restart: unless-stopped
+    image: signoz/signoz-otel-collector:v0.144.20
+    entrypoint:
+      - /bin/sh
+    command:
+      - -c
+      - |
+        /signoz-otel-collector migrate sync check &&
+        /signoz-otel-collector --config=/etc/otel-collector-config.yaml --manager-config=/etc/manager-config.yaml --copy-path=/var/tmp/collector-config.yaml
+    volumes:
+      - ./otel-collector/collector.yaml:/etc/otel-collector-config.yaml:ro
+      - ./otel-collector/manager.yaml:/etc/manager-config.yaml:ro
+    environment:
+      - OTEL_RESOURCE_ATTRIBUTES=host.name=${SIGNOZ_HOST_NAME:-signoz-server},os.type=linux
+      - SIGNOZ_CH_HOST=${SIGNOZ_CH_HOST:?请设置数据库内网IP}
+      - LOW_CARDINAL_EXCEPTION_GROUPING=false
+      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_DSN=tcp://signoz:${SIGNOZ_CH_PASSWORD:?请设置SIGNOZ_CH_PASSWORD}@${SIGNOZ_CH_HOST:?请设置数据库内网IP}:19001
+      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_CLUSTER=cluster
+      - SIGNOZ_OTEL_COLLECTOR_CLICKHOUSE_REPLICATION=true
+      - SIGNOZ_OTEL_COLLECTOR_TIMEOUT=10m
+      - SIGNOZ_CH_PASSWORD=${SIGNOZ_CH_PASSWORD:?请设置SIGNOZ_CH_PASSWORD}
+    ports:
+      - 4317:4317
+      - 4318:4318
+      - 13133:13133
+      - 1777:1777
+    depends_on:
+      signoz-telemetrystore-migrator:
+        condition: service_completed_successfully
 
 volumes:
-  clickhouse: {}
-  clickhouse_logs: {}
   sqlite: {}
-  zookeeper: {}
