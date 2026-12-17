@@ -1,8 +1,8 @@
 services:
   etcd:
-    container_name: milvus-etcd
-    image: quay.io/coreos/etcd:v3.5.18
-    restart: on-failure:20
+    container_name: milvus2_6-etcd
+    restart: unless-stopped
+    image: quay.io/coreos/etcd:v3.5.25
     environment:
       - ETCD_AUTO_COMPACTION_MODE=revision
       - ETCD_AUTO_COMPACTION_RETENTION=1000
@@ -18,12 +18,12 @@ services:
       retries: 3
 
   minio:
-    container_name: milvus-minio
-    restart: on-failure:20
-    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    container_name: milvus2_6-minio
+    restart: unless-stopped
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
     environment:
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?required}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?required}
     volumes:
       - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/minio:/minio_data
     command: minio server /minio_data --console-address ":9001"
@@ -34,9 +34,9 @@ services:
       retries: 3
 
   standalone:
-    container_name: milvus-standalone
-    image: milvusdb/milvus:v2.5.5
-    restart: on-failure:20
+    container_name: milvus2_6-standalone
+    restart: unless-stopped
+    image: milvusdb/milvus:v2.6.11
     command: ["milvus", "run", "standalone"]
     security_opt:
     - seccomp:unconfined
@@ -45,7 +45,6 @@ services:
       MINIO_ADDRESS: minio:9000
     volumes:
       - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/milvus:/var/lib/milvus
-      # 可以先从容器内复制出来作为默认配置
       - ./milvus.yaml:/milvus/configs/milvus.yaml
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
@@ -59,17 +58,18 @@ services:
     depends_on:
       - "etcd"
       - "minio"
-  
+
   attu:
-    image: zilliz/attu:dev
-    restart: on-failure:20
+    container_name: mivlus2_6-attu
+    image: zilliz/attu:v2.6
+    restart: unless-stopped
     ports:
       - "9092:3000"
     environment:
       - ATTU_LOG_LEVEL=info
       - SERVER_NAME=milvus234
-      - MILVUS_URL=192.168.88.234:19530
+      - MILVUS_URL=192.168.88.221:19530
 
 networks:
   default:
-    name: milvus
+    name: milvus_v2_6
