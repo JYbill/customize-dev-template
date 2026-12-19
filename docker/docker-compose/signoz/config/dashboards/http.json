@@ -1,0 +1,680 @@
+{
+  "schemaVersion": "v6",
+  "name": "agent-http",
+  "tags": [
+    {
+      "key": "service",
+      "value": "agent-server"
+    },
+    {
+      "key": "category",
+      "value": "http"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "Agent · HTTP 服务",
+      "description": "统计所选 Agent 实例的全部 HTTP 入口。排行只使用注册模板，耗时含流式响应的完整连接时间。"
+    },
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "部署环境",
+            "description": "按 Agent 的 OTEL_ENVIRONMENT 筛选。跨环境汇总前请确认数据范围。"
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "deployment.environment.name",
+              "signal": "metrics"
+            }
+          },
+          "name": "environment"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "进程角色",
+            "description": ""
+          },
+          "defaultValue": [
+            "api-worker"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "rag.process.role",
+              "signal": "metrics"
+            }
+          },
+          "name": "process_role"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "进程 PID",
+            "description": ""
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "process.pid",
+              "signal": "metrics"
+            }
+          },
+          "name": "process_pid"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "实例",
+            "description": ""
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "service.instance.id",
+              "signal": "metrics"
+            }
+          },
+          "name": "instance_id"
+        }
+      }
+    ],
+    "panels": {
+      "edc6e34d-8d78-44b6-b4d1-6a8cde4fed97": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "HTTP QPS · 每秒请求数",
+            "description": "过去 5 分钟每秒平均请求数，按实例计算速率后求和。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "reqps",
+                "decimalPrecision": "3"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "sum(rate({__name__=\"http.server.request.duration.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m]))",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "QPS"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "bce7d2cd-cfe3-4c92-87f3-62a790e6f23a": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "HTTP 5xx 错误率",
+            "description": "过去 5 分钟 5xx 请求占全部 HTTP 请求的百分比。无请求时留空。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "100 * (sum(rate({__name__=\"http.server.request.duration.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"http.response.status_code\"=~\"5..\"}[5m])) or vector(0)) / (sum(rate({__name__=\"http.server.request.duration.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])) > 0)",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "5xx"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "1132551f-d013-4ab0-871e-8cf632c7584d": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "HTTP 响应耗时 · P50 / P95 / P99",
+            "description": "标准 HTTP 服务端耗时，按 5 分钟直方图计算，秒换算为毫秒，包含所有状态码。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ms",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "1000 * histogram_quantile(0.5, sum by (le) (rate({__name__=\"http.server.request.duration.bucket\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])))",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P50"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "1000 * histogram_quantile(0.95, sum by (le) (rate({__name__=\"http.server.request.duration.bucket\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])))",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P95"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "C",
+                          "query": "1000 * histogram_quantile(0.99, sum by (le) (rate({__name__=\"http.server.request.duration.bucket\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])))",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P99"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "88d8bfde-fe7c-4020-ac69-b3e8aa9b14ad": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "访问量前十 · 已匹配路由",
+            "description": "所选时间段内已匹配路由的请求增量，包含所有状态码。"
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "columnUnits": {
+                  "A": "short"
+                },
+                "decimalPrecision": "0"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "http.server.request.duration.count",
+                              "temporality": "",
+                              "timeAggregation": "increase",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "sum"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND http.route EXISTS AND http.route != '' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "http.route",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result",
+                                "signal": "",
+                                "fieldContext": "",
+                                "fieldDataType": ""
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": null,
+                          "limit": 10,
+                          "having": {
+                            "expression": "__result > 0"
+                          },
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "请求数"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "5bd1652b-49a3-470b-93df-bb6f9c7de222": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "慢接口前十 · 2xx 请求 P99（秒）",
+            "description": "只统计已匹配业务路由的 2xx 响应，按每条路由最近有值的 60 秒分桶 P99 降序排列。"
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "columnUnits": {
+                  "A": "s"
+                },
+                "decimalPrecision": "2"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "http.server.request.duration.bucket",
+                              "temporality": "",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "p99",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND http.route EXISTS AND http.route != '' AND http.response.status_code >= 200 AND http.response.status_code < 300 AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "http.route",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result",
+                                "signal": "",
+                                "fieldContext": "",
+                                "fieldDataType": ""
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": null,
+                          "limit": 10,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "P99"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "47b2107b-6a1b-45b6-8b6e-6f86927398bc": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "未匹配路由的请求数 · 按状态码",
+            "description": "缺少业务路由或路由为空的请求。包含鉴权提前返回和预检，状态码缺失时保留空组。"
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "columnUnits": {
+                  "A": "short"
+                },
+                "decimalPrecision": "0"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "http.server.request.duration.count",
+                              "temporality": "",
+                              "timeAggregation": "increase",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "sum"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND (http.route NOT EXISTS OR http.route = '') AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "http.response.status_code",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": [
+                            {
+                              "key": {
+                                "name": "__result",
+                                "signal": "",
+                                "fieldContext": "",
+                                "fieldDataType": ""
+                              },
+                              "direction": "desc"
+                            }
+                          ],
+                          "selectFields": null,
+                          "limit": 100,
+                          "having": {
+                            "expression": "__result > 0"
+                          },
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "请求数"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/edc6e34d-8d78-44b6-b4d1-6a8cde4fed97"
+              }
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/bce7d2cd-cfe3-4c92-87f3-62a790e6f23a"
+              }
+            },
+            {
+              "x": 0,
+              "y": 7,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/1132551f-d013-4ab0-871e-8cf632c7584d"
+              }
+            },
+            {
+              "x": 0,
+              "y": 15,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/88d8bfde-fe7c-4020-ac69-b3e8aa9b14ad"
+              }
+            },
+            {
+              "x": 6,
+              "y": 15,
+              "width": 6,
+              "height": 7,
+              "content": {
+                "$ref": "#/spec/panels/5bd1652b-49a3-470b-93df-bb6f9c7de222"
+              }
+            },
+            {
+              "x": 0,
+              "y": 22,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/47b2107b-6a1b-45b6-8b6e-6f86927398bc"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "duration": "30m",
+    "refreshInterval": "1m",
+    "links": []
+  }
+}

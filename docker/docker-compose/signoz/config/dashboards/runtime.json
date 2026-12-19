@@ -1,0 +1,1361 @@
+{
+  "schemaVersion": "v6",
+  "name": "agent-runtime",
+  "tags": [
+    {
+      "key": "service",
+      "value": "agent-server"
+    },
+    {
+      "key": "category",
+      "value": "runtime"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "Agent · Node.js 运行时",
+      "description": "同一进程同时处理 HTTP 和 Worker。按完整实例 ID 分组，图例显示前八位。重启后分开查看。"
+    },
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "部署环境",
+            "description": "按 Agent 的 OTEL_ENVIRONMENT 筛选。跨环境汇总前请确认数据范围。"
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "deployment.environment.name",
+              "signal": "metrics"
+            }
+          },
+          "name": "environment"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "进程角色",
+            "description": ""
+          },
+          "defaultValue": [
+            "api-worker"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "rag.process.role",
+              "signal": "metrics"
+            }
+          },
+          "name": "process_role"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "进程 PID",
+            "description": ""
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "process.pid",
+              "signal": "metrics"
+            }
+          },
+          "name": "process_pid"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "实例",
+            "description": ""
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "service.instance.id",
+              "signal": "metrics"
+            }
+          },
+          "name": "instance_id"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "V8 分区",
+            "description": ""
+          },
+          "defaultValue": [
+            "old_space"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "v8js.heap.space.name",
+              "signal": "metrics"
+            }
+          },
+          "name": "v8_space"
+        }
+      }
+    ],
+    "panels": {
+      "674cff2c-cff7-49e5-b6f3-21e0bf75a75a": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "实例最新值",
+            "description": "每个进程一行。RSS、堆已用和堆上限按字节显示。CPU 至少需要两个采样点。"
+          },
+          "plugin": {
+            "kind": "signoz/TablePanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time"
+              },
+              "formatting": {
+                "columnUnits": {
+                  "A": "bytes",
+                  "B": "bytes",
+                  "C": "bytes",
+                  "D": "percent",
+                  "E": "percentunit"
+                },
+                "decimalPrecision": "2"
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "scalar",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "process.memory.usage",
+                              "temporality": "",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "rag.process.role",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "process.pid",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "RSS"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "rag.process.memory",
+                              "temporality": "",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id AND memory.type = 'heapUsed'"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "rag.process.role",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "process.pid",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "堆已用"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "C",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "rag.v8.heap.limit",
+                              "temporality": "",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "rag.process.role",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "process.pid",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "堆上限"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "D",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "rag.v8.heap.utilization",
+                              "temporality": "",
+                              "timeAggregation": "latest",
+                              "spaceAggregation": "max",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "rag.process.role",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "process.pid",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "堆使用率"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "E",
+                          "stepInterval": 60,
+                          "signal": "metrics",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "metricName": "process.cpu.time",
+                              "temporality": "",
+                              "timeAggregation": "rate",
+                              "spaceAggregation": "sum",
+                              "reduceTo": "last"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "rag.process.role",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "process.pid",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            },
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "CPU"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "d99b1af7-52af-4fd5-8f06-d26b4caf7b1d": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "RSS · 常驻内存",
+            "description": "按进程显示 process.memory.usage 的字节原值。单位为 Bytes (B)。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "bytes",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"process.memory.usage\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "RSS · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "8b1052bf-aeb0-4bbf-a605-bfbed404068b": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "堆使用率",
+            "description": "同一实例的 heapUsed 除以 V8 堆上限，应用已按百分比上报。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": [
+                {
+                  "value": 75,
+                  "unit": "percent",
+                  "color": "#F5B225",
+                  "label": "预警"
+                },
+                {
+                  "value": 90,
+                  "unit": "percent",
+                  "color": "#F1575F",
+                  "label": "严重"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"rag.v8.heap.utilization\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "占比 · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "3edb54c7-a075-4029-879f-4235392f6b40": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "V8 堆内存 · 已使用与已分配",
+            "description": "按进程展示 V8 堆已使用量和已分配量。堆上限见实例最新值，缺失值不补零。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "bytes",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": null,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"rag.process.memory\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"memory.type\"=\"heapUsed\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "已使用 · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"rag.process.memory\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"memory.type\"=\"heapTotal\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "已分配 · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "e4209f5c-46df-40e5-98c3-687dbaff2a75": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "外部内存",
+            "description": "External 已包含 ArrayBuffers，请勿相加。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "bytes",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"rag.process.memory\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"memory.type\"=\"external\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "external · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"rag.process.memory\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"memory.type\"=\"arrayBuffers\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "arrayBuffers · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "dfa5a5d0-ecc9-4975-bf92-6bda3c1b7c2a": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "V8 分区使用量",
+            "description": "默认老生代。可通过 $v8_space 选择分区。分区统计与进程堆汇总请分开查看。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "bytes",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"v8js.heap.space.name\") ({__name__=\"v8js.memory.heap.used\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"v8js.heap.space.name\"=~\"$v8_space\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "已用 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{v8js.heap.space.name}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"v8js.heap.space.name\") ({__name__=\"v8js.memory.heap.space.size\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"v8js.heap.space.name\"=~\"$v8_space\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "已分配 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{v8js.heap.space.name}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "C",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"v8js.heap.space.name\") ({__name__=\"v8js.memory.heap.space.available_size\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"v8js.heap.space.name\"=~\"$v8_space\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "可用 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{v8js.heap.space.name}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "D",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"v8js.heap.space.name\") ({__name__=\"v8js.memory.heap.space.physical_size\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"v8js.heap.space.name\"=~\"$v8_space\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "物理内存 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{v8js.heap.space.name}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "9a753aac-dbcb-4b5a-b746-95a4f8fa3e6d": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU 使用率 · 5 分钟平均",
+            "description": "按实例分别计算 user 和 system 的累计秒数增速，求和乘 100%。单核满载为 100%。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": [
+                {
+                  "value": 70,
+                  "unit": "percent",
+                  "color": "#F5B225",
+                  "label": "预警"
+                },
+                {
+                  "value": 90,
+                  "unit": "percent",
+                  "color": "#F1575F",
+                  "label": "严重"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(100 * sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") (rate({__name__=\"process.cpu.time\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "cpu · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "6abb45c0-c4b7-47f6-a385-313ccd1e8ff5": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "事件循环利用率",
+            "description": "按实例区分，缺失值不补零。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": [
+                {
+                  "value": 70,
+                  "unit": "percent",
+                  "color": "#F5B225",
+                  "label": "预警"
+                },
+                {
+                  "value": 90,
+                  "unit": "percent",
+                  "color": "#F1575F",
+                  "label": "严重"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(100 * max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"nodejs.eventloop.utilization\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "utilization · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "65595410-31a4-45d2-94a6-73b5a175ddb5": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "GC 次数 · 滚动 5 分钟",
+            "description": "按实例区分，缺失值不补零。"
+          },
+          "plugin": {
+            "kind": "signoz/BarChartPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false,
+                "stackedBarChart": false
+              },
+              "formatting": {
+                "unit": "short",
+                "decimalPrecision": "2"
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") (increase({__name__=\"v8js.gc.duration.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "GC · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "8cc1fd94-5804-4bdf-91f1-d3f52443bd6c": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "GC 总耗时 · 滚动 5 分钟",
+            "description": "按实例区分，缺失值不补零。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "s",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": [
+                {
+                  "value": 15,
+                  "unit": "s",
+                  "color": "#F5B225",
+                  "label": "预警"
+                },
+                {
+                  "value": 30,
+                  "unit": "s",
+                  "color": "#F1575F",
+                  "label": "严重"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") (increase({__name__=\"v8js.gc.duration.sum\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "seconds · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "4c9e8220-4c52-418c-a80e-d8da48575600": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "事件循环延迟",
+            "description": "每个实例独立展示 P50、P90、P99。原始秒值乘 1000 得毫秒。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ms",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": [
+                {
+                  "value": 50,
+                  "unit": "ms",
+                  "color": "#F5B225",
+                  "label": "P99 预警"
+                },
+                {
+                  "value": 100,
+                  "unit": "ms",
+                  "color": "#F1575F",
+                  "label": "P99 严重"
+                }
+              ]
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(1000 * max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"nodejs.eventloop.delay.p50\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "p50 · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(1000 * max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"nodejs.eventloop.delay.p90\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "p90 · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "C",
+                          "query": "label_replace(1000 * max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\") ({__name__=\"nodejs.eventloop.delay.p99\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "p99 · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 9,
+              "content": {
+                "$ref": "#/spec/panels/674cff2c-cff7-49e5-b6f3-21e0bf75a75a"
+              }
+            },
+            {
+              "x": 0,
+              "y": 9,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/d99b1af7-52af-4fd5-8f06-d26b4caf7b1d"
+              }
+            },
+            {
+              "x": 6,
+              "y": 9,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/8b1052bf-aeb0-4bbf-a605-bfbed404068b"
+              }
+            },
+            {
+              "x": 0,
+              "y": 17,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/3edb54c7-a075-4029-879f-4235392f6b40"
+              }
+            },
+            {
+              "x": 0,
+              "y": 25,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/e4209f5c-46df-40e5-98c3-687dbaff2a75"
+              }
+            },
+            {
+              "x": 0,
+              "y": 33,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/dfa5a5d0-ecc9-4975-bf92-6bda3c1b7c2a"
+              }
+            },
+            {
+              "x": 0,
+              "y": 41,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/9a753aac-dbcb-4b5a-b746-95a4f8fa3e6d"
+              }
+            },
+            {
+              "x": 6,
+              "y": 41,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/6abb45c0-c4b7-47f6-a385-313ccd1e8ff5"
+              }
+            },
+            {
+              "x": 0,
+              "y": 49,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/65595410-31a4-45d2-94a6-73b5a175ddb5"
+              }
+            },
+            {
+              "x": 6,
+              "y": 49,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/8cc1fd94-5804-4bdf-91f1-d3f52443bd6c"
+              }
+            },
+            {
+              "x": 0,
+              "y": 57,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/4c9e8220-4c52-418c-a80e-d8da48575600"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "duration": "30m",
+    "refreshInterval": "1m",
+    "links": []
+  }
+}

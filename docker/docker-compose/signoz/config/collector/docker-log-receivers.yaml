@@ -1,0 +1,77 @@
+# 合入 agent.yaml 的 receivers.receiver_creator.receivers，替换原 filelog/docker 并保留无关接收器。
+filelog/docker:
+  rule: 'type == "container" and port == 0 and name != "wzj-nodejs-v2" and name != "agent"'
+  resource_attributes:
+    service.name: '`name`'
+    container.name: '`name`'
+    container.id: '`container_id`'
+  config:
+    include:
+      - '/var/lib/docker/containers/`container_id`/`container_id`-json.log'
+    include_file_name: false
+    include_file_path: true
+    start_at: end
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+filelog/wzj:
+  rule: 'type == "container" and port == 0 and name == "wzj-nodejs-v2"'
+  resource_attributes:
+    service.name: '`name`'
+    container.name: '`name`'
+    container.id: '`container_id`'
+  config:
+    include:
+      - '/var/lib/docker/containers/`container_id`/`container_id`-json.log'
+    include_file_name: false
+    include_file_path: true
+    start_at: end
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      - type: add
+        field: attributes.wzj_stream
+        value: 'EXPR(attributes["log.file.path"] + ":" + attributes["log.iostream"])'
+      - type: recombine
+        combine_field: body
+        combine_with: ""
+        is_first_entry: 'body matches "^(?:[0-9-]+ [0-9:]+ [+-][0-9:]+: )?\\[PID=[0-9]+\\]"'
+        source_identifier: attributes.wzj_stream
+        overwrite_with: oldest
+        max_batch_size: 256
+        max_log_size: 262144
+        force_flush_period: 2s
+      - type: remove
+        field: attributes.wzj_stream
+filelog/nest:
+  rule: 'type == "container" and port == 0 and name == "agent"'
+  resource_attributes:
+    service.name: '`name`'
+    container.name: '`name`'
+    container.id: '`container_id`'
+  config:
+    include:
+      - '/var/lib/docker/containers/`container_id`/`container_id`-json.log'
+    include_file_name: false
+    include_file_path: true
+    start_at: end
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      - type: add
+        field: attributes.nest_stream
+        value: 'EXPR(attributes["log.file.path"] + ":" + attributes["log.iostream"])'
+      - type: recombine
+        combine_field: body
+        combine_with: ""
+        is_first_entry: 'body matches "^(?:(?:\\x1b\\[[0-9;]*m)*\\[Nest\\] +[0-9]+|[0-9-]+T[0-9:]+: PM2|\\(node:[0-9]+\\))"'
+        source_identifier: attributes.nest_stream
+        overwrite_with: oldest
+        max_batch_size: 256
+        max_log_size: 262144
+        force_flush_period: 2s
+      - type: remove
+        field: attributes.nest_stream

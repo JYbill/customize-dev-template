@@ -1,0 +1,75 @@
+{
+  "pipelines": [
+    {
+      "name": "app-log-trace",
+      "alias": "应用日志 · Trace / Span",
+      "description": "Parse [traceId=…] and optional [spanId=…] in application logs",
+      "enabled": true,
+      "orderId": 1,
+      "filter": {
+        "op": "AND",
+        "items": [
+          {
+            "key": {
+              "key": "body",
+              "dataType": "string",
+              "type": "",
+              "isColumn": true,
+              "isJSON": false
+            },
+            "value": "[traceId=",
+            "op": "contains"
+          }
+        ]
+      },
+      "config": [
+        {
+          "type": "regex_parser",
+          "id": "app-extract",
+          "output": "app-trace",
+          "on_error": "send_quiet",
+          "orderId": 1,
+          "enabled": true,
+          "name": "Extract trace and span IDs",
+          "parse_to": "attributes",
+          "regex": "\\[traceId=(?P<app_tmp_trace_id>[0-9a-fA-F]{32})\\](?:[ \\t]+\\[spanId=(?P<app_tmp_span_id>[0-9a-fA-F]{16})\\])?",
+          "parse_from": "body"
+        },
+        {
+          "type": "trace_parser",
+          "id": "app-trace",
+          "output": "app-remove-trace",
+          "on_error": "send_quiet",
+          "orderId": 2,
+          "enabled": true,
+          "name": "Set native trace and span IDs",
+          "trace_id": {
+            "parse_from": "attributes.app_tmp_trace_id"
+          },
+          "span_id": {
+            "parse_from": "attributes.app_tmp_span_id"
+          }
+        },
+        {
+          "type": "remove",
+          "id": "app-remove-trace",
+          "output": "app-remove-span",
+          "on_error": "send_quiet",
+          "orderId": 3,
+          "enabled": true,
+          "name": "Remove temporary trace_id",
+          "field": "attributes.app_tmp_trace_id"
+        },
+        {
+          "type": "remove",
+          "id": "app-remove-span",
+          "on_error": "send_quiet",
+          "orderId": 4,
+          "enabled": true,
+          "name": "Remove temporary span_id",
+          "field": "attributes.app_tmp_span_id"
+        }
+      ]
+    }
+  ]
+}

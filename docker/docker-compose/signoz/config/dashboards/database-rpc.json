@@ -1,0 +1,1200 @@
+{
+  "schemaVersion": "v6",
+  "name": "agent-database-rpc",
+  "tags": [
+    {
+      "key": "service",
+      "value": "agent-server"
+    },
+    {
+      "key": "category",
+      "value": "database-rpc"
+    }
+  ],
+  "spec": {
+    "display": {
+      "name": "Agent · 数据库、队列与 RPC",
+      "description": "连接池为实时快照。Prisma 和 Redis 使用采样 Trace，RPC 和排队耗时使用应用指标。"
+    },
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "部署环境",
+            "description": "按 Agent 的 OTEL_ENVIRONMENT 筛选。跨环境汇总前请确认数据范围。"
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "deployment.environment.name",
+              "signal": "metrics"
+            }
+          },
+          "name": "environment"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "进程角色",
+            "description": ""
+          },
+          "defaultValue": [
+            "api-worker"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "rag.process.role",
+              "signal": "metrics"
+            }
+          },
+          "name": "process_role"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "进程 PID",
+            "description": ""
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "process.pid",
+              "signal": "metrics"
+            }
+          },
+          "name": "process_pid"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "实例",
+            "description": ""
+          },
+          "defaultValue": [
+            "__ALL__"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "service.instance.id",
+              "signal": "metrics"
+            }
+          },
+          "name": "instance_id"
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "display": {
+            "name": "连接池",
+            "description": "只筛选连接池快照。Prisma 查询使用 Trace，不带池名。"
+          },
+          "defaultValue": [
+            "wzj"
+          ],
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": "",
+          "capturingRegexp": "",
+          "sort": "alphabetical-asc",
+          "plugin": {
+            "kind": "signoz/DynamicVariable",
+            "spec": {
+              "name": "db.client.connection.pool.name",
+              "signal": "metrics"
+            }
+          },
+          "name": "mysql_pool"
+        }
+      }
+    ],
+    "panels": {
+      "b9e8d629-49fa-4b2c-b4e5-2d82a9605849": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "MariaDB 连接池 · 每实例快照",
+            "description": "上限、使用中、空闲和等待请求数直接读取业务池。短暂等待可能发生在两次采集之间。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "short",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"db.client.connection.pool.name\") ({__name__=\"db.client.connection.limit\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"db.client.connection.pool.name\"=~\"$mysql_pool\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "上限 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{db.client.connection.pool.name}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"db.client.connection.pool.name\") ({__name__=\"db.client.connection.pending_requests\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"db.client.connection.pool.name\"=~\"$mysql_pool\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "排队 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{db.client.connection.pool.name}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "C",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"db.client.connection.pool.name\") ({__name__=\"db.client.connection.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"db.client.connection.pool.name\"=~\"$mysql_pool\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"db.client.connection.state\"=\"idle\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "空闲 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{db.client.connection.pool.name}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "D",
+                          "query": "label_replace(max by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"db.client.connection.pool.name\") ({__name__=\"db.client.connection.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"db.client.connection.pool.name\"=~\"$mysql_pool\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"db.client.connection.state\"=\"used\"}), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "使用中 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{db.client.connection.pool.name}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "8c92730d-49d8-4cd5-aee6-c5b2d0c61b33": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Prisma 查询速率 · 采样",
+            "description": "只统计已上报的 prisma:client:db_query，不含序列化和外层操作。连接池筛选不影响此图。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ops",
+                "decimalPrecision": "3"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "rate()"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'mysql' AND span.name = 'prisma:client:db_query' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "{{service.instance.id}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "d39878d2-cbc6-4204-83d7-4b082c9a99e3": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Prisma 查询耗时 · 采样 P95 / P99",
+            "description": "只统计已上报的 prisma:client:db_query，不含序列化和外层操作。连接池筛选不影响此图。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ns",
+                "decimalPrecision": "3"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "p95(duration_nano)"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'mysql' AND span.name = 'prisma:client:db_query' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "P95 · {{service.instance.id}}"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "C",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "p99(duration_nano)"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'mysql' AND span.name = 'prisma:client:db_query' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "service.instance.id",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "P99 · {{service.instance.id}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "6bdd4179-620d-48ea-9214-50322060c307": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "RPC 调用速率",
+            "description": "按实例和方法统计最近 5 分钟的平均调用次数，包含成功和失败。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ops",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"rpc.method\") (rate({__name__=\"rpc.client.call.duration.count\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"rpc.system.name\"=\"bullmq-rpc\"}[5m])), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "{{rpc.method}} · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "a6577c28-34ed-455b-8914-9a50188cabd3": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "RPC 调用失败率",
+            "description": "按方法和实例统计超时、取消、请求、服务端和其他错误。分母包含没有 error.type 的成功调用。没有请求时留空。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(100 * (sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"rpc.system.name\",\"rpc.method\") (rate({__name__=\"rpc.client.call.duration.count\",\"service.name\"=\"agent-server\",\"rpc.system.name\"=\"bullmq-rpc\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\",\"error.type\"=~\"timeout|error|server|request|cancelled\"}[5m])) or 0 * sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"rpc.system.name\",\"rpc.method\") (rate({__name__=\"rpc.client.call.duration.count\",\"service.name\"=\"agent-server\",\"rpc.system.name\"=\"bullmq-rpc\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m]))) / (sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"rpc.system.name\",\"rpc.method\") (rate({__name__=\"rpc.client.call.duration.count\",\"service.name\"=\"agent-server\",\"rpc.system.name\"=\"bullmq-rpc\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m])) > 0), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "percent · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{rpc.method}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "2616db96-77f0-4f6a-bc74-60445a5c5375": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "RPC 调用耗时 · P95 / P99",
+            "description": "Agent 调用微助教，从派发到收到结果或超时。按 rpc.method 和实例合并直方图桶，秒换算为毫秒。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ms",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(1000 * histogram_quantile(0.95, sum by (\"rpc.system.name\",\"rpc.method\",\"rag.process.role\",\"process.pid\",\"service.instance.id\",le) (rate({__name__=\"rpc.client.call.duration.bucket\",\"service.name\"=\"agent-server\",\"rpc.system.name\"=\"bullmq-rpc\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m]))), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P95 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{rpc.method}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(1000 * histogram_quantile(0.99, sum by (\"rpc.system.name\",\"rpc.method\",\"rag.process.role\",\"process.pid\",\"service.instance.id\",le) (rate({__name__=\"rpc.client.call.duration.bucket\",\"service.name\"=\"agent-server\",\"rpc.system.name\"=\"bullmq-rpc\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m]))), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P99 · {{rag.process.role}} / {{process.pid}} / {{instance_short}} · {{rpc.method}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "353fdfc6-f9e6-4e09-bf1f-25d43f058908": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "BullMQ 首次排队耗时 · P95 / P99",
+            "description": "仅统计首次执行的即时任务，排除重试、调度、延迟和有父任务依赖的作业。原始单位为毫秒。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ms",
+                "decimalPrecision": "2"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "A",
+                          "query": "label_replace(histogram_quantile(0.95, sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"bullmq.queue.name\",le) (rate({__name__=\"rag.bullmq.wait.duration.bucket\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m]))), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P95 · {{bullmq.queue.name}} · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      },
+                      {
+                        "type": "promql",
+                        "spec": {
+                          "name": "B",
+                          "query": "label_replace(histogram_quantile(0.99, sum by (\"rag.process.role\",\"process.pid\",\"service.instance.id\",\"bullmq.queue.name\",le) (rate({__name__=\"rag.bullmq.wait.duration.bucket\",\"service.name\"=\"agent-server\",\"deployment.environment.name\"=~\"$environment\",\"rag.process.role\"=~\"$process_role\",\"process.pid\"=~\"$process_pid\",\"service.instance.id\"=~\"$instance_id\"}[5m]))), \"instance_short\", \"$1\", \"service.instance.id\", \"(.{8}).*\")",
+                          "disabled": false,
+                          "step": 60,
+                          "stats": false,
+                          "legend": "P99 · {{bullmq.queue.name}} · {{rag.process.role}} / {{process.pid}} / {{instance_short}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "3232da31-6ec2-4469-93b7-cc52f2900c96": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Redis 命令速率 · 采样",
+            "description": "按 db.operation.name 分组，仅统计带命令名的 Redis Span。两个客户端的命令大小写可能不同。成功的 ioredis evalsha 被过滤。仅反映采样数据。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ops",
+                "decimalPrecision": "3"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "rate()"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'redis' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id AND db.operation.name EXISTS AND db.operation.name != ''"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "db.operation.name",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "{{db.operation.name}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "3a782614-e51c-446e-b79d-5cf47abff13e": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Redis 命令错误率 · 采样",
+            "description": "按 db.operation.name 分组，仅统计带命令名的 Redis Span。两个客户端的命令大小写可能不同。成功的 ioredis evalsha 被过滤。仅反映采样数据。 没有失败样本时曲线可能为空。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "percent",
+                "decimalPrecision": "3"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "A",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "rate()"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'redis' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id AND db.operation.name EXISTS AND db.operation.name != ''"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "db.operation.name",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "{{db.operation.name}}"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "D",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "rate()"
+                            }
+                          ],
+                          "disabled": true,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'redis' AND has_error = true AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id AND db.operation.name EXISTS AND db.operation.name != ''"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "db.operation.name",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "{{db.operation.name}}"
+                        }
+                      },
+                      {
+                        "type": "builder_formula",
+                        "spec": {
+                          "name": "F1",
+                          "expression": "100 * D / A",
+                          "disabled": false,
+                          "order": null,
+                          "functions": null,
+                          "legend": "{{db.operation.name}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      },
+      "b08d3e0c-5e3c-4692-8a6a-939bb0a21ce7": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Redis 命令耗时 · 采样 P95 / P99",
+            "description": "按 db.operation.name 分组，仅统计带命令名的 Redis Span。两个客户端的命令大小写可能不同。成功的 ioredis evalsha 被过滤。仅反映采样数据。"
+          },
+          "plugin": {
+            "kind": "signoz/TimeSeriesPanel",
+            "spec": {
+              "visualization": {
+                "timePreference": "global_time",
+                "fillSpans": false
+              },
+              "formatting": {
+                "unit": "ns",
+                "decimalPrecision": "3"
+              },
+              "chartAppearance": {
+                "lineInterpolation": "linear",
+                "showPoints": false,
+                "lineStyle": "solid",
+                "fillMode": "none",
+                "spanGaps": {
+                  "fillOnlyBelow": false,
+                  "fillLessThan": ""
+                }
+              },
+              "axes": {
+                "softMin": 0,
+                "softMax": null,
+                "isLogScale": false
+              },
+              "legend": {
+                "position": "bottom",
+                "mode": "list",
+                "customColors": null
+              },
+              "thresholds": null
+            }
+          },
+          "queries": [
+            {
+              "kind": "time_series",
+              "spec": {
+                "plugin": {
+                  "kind": "signoz/CompositeQuery",
+                  "spec": {
+                    "queries": [
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "B",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "p95(duration_nano)"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'redis' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id AND db.operation.name EXISTS AND db.operation.name != ''"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "db.operation.name",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "P95 · {{db.operation.name}}"
+                        }
+                      },
+                      {
+                        "type": "builder_query",
+                        "spec": {
+                          "name": "C",
+                          "stepInterval": 60,
+                          "signal": "traces",
+                          "source": "",
+                          "aggregations": [
+                            {
+                              "expression": "p99(duration_nano)"
+                            }
+                          ],
+                          "disabled": false,
+                          "filter": {
+                            "expression": "service.name = 'agent-server' AND deployment.environment.name IN $environment AND db.system.name = 'redis' AND rag.process.role IN $process_role AND process.pid IN $process_pid AND service.instance.id IN $instance_id AND db.operation.name EXISTS AND db.operation.name != ''"
+                          },
+                          "groupBy": [
+                            {
+                              "name": "db.operation.name",
+                              "signal": "",
+                              "fieldContext": "",
+                              "fieldDataType": ""
+                            }
+                          ],
+                          "order": null,
+                          "selectFields": null,
+                          "secondaryAggregations": null,
+                          "functions": null,
+                          "legend": "P99 · {{db.operation.name}}"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "links": []
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/b9e8d629-49fa-4b2c-b4e5-2d82a9605849"
+              }
+            },
+            {
+              "x": 0,
+              "y": 8,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/8c92730d-49d8-4cd5-aee6-c5b2d0c61b33"
+              }
+            },
+            {
+              "x": 6,
+              "y": 8,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/d39878d2-cbc6-4204-83d7-4b082c9a99e3"
+              }
+            },
+            {
+              "x": 0,
+              "y": 16,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/6bdd4179-620d-48ea-9214-50322060c307"
+              }
+            },
+            {
+              "x": 6,
+              "y": 16,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/a6577c28-34ed-455b-8914-9a50188cabd3"
+              }
+            },
+            {
+              "x": 0,
+              "y": 24,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/2616db96-77f0-4f6a-bc74-60445a5c5375"
+              }
+            },
+            {
+              "x": 0,
+              "y": 32,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/353fdfc6-f9e6-4e09-bf1f-25d43f058908"
+              }
+            },
+            {
+              "x": 0,
+              "y": 40,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/3232da31-6ec2-4469-93b7-cc52f2900c96"
+              }
+            },
+            {
+              "x": 6,
+              "y": 40,
+              "width": 6,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/3a782614-e51c-446e-b79d-5cf47abff13e"
+              }
+            },
+            {
+              "x": 0,
+              "y": 48,
+              "width": 12,
+              "height": 8,
+              "content": {
+                "$ref": "#/spec/panels/b08d3e0c-5e3c-4692-8a6a-939bb0a21ce7"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "duration": "30m",
+    "refreshInterval": "1m",
+    "links": []
+  }
+}
