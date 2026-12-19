@@ -1,0 +1,75 @@
+{
+  "name": "logs-oauth",
+  "source": "logs",
+  "schemaVersion": "v2",
+  "spec": {
+    "displayName": "oauth",
+    "panelType": "list",
+    "requestType": "raw",
+    "queries": [
+      {
+        "type": "builder_query",
+        "spec": {
+          "name": "A",
+          "stepInterval": 0,
+          "signal": "logs",
+          "source": "",
+          "aggregations": null,
+          "disabled": false,
+          "filter": {
+            "expression": "service.name = 'oauth'"
+          },
+          "groupBy": null,
+          "order": [
+            {
+              "key": {
+                "name": "timestamp",
+                "signal": "",
+                "fieldContext": "",
+                "fieldDataType": ""
+              },
+              "direction": "desc"
+            }
+          ],
+          "selectFields": null,
+          "limit": 100,
+          "secondaryAggregations": null,
+          "functions": null,
+          "legend": ""
+        }
+      }
+    ],
+    "selectedFields": [
+      {
+        "name": "host.name",
+        "signal": "logs",
+        "fieldContext": "resource",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "service.name",
+        "signal": "logs",
+        "fieldContext": "resource",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "body",
+        "signal": "logs",
+        "fieldContext": "log",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "trace_id",
+        "signal": "logs",
+        "fieldContext": "log",
+        "fieldDataType": "string"
+      }
+    ],
+    "display": {
+      "maxLines": 0,
+      "fontSize": "",
+      "format": "",
+      "color": ""
+    }
+  }
+}
