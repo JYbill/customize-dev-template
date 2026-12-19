@@ -1,0 +1,105 @@
+{
+  "name": "bullmq-async-worker",
+  "source": "traces",
+  "schemaVersion": "v2",
+  "spec": {
+    "displayName": "BullMQ 普通异步任务",
+    "panelType": "list",
+    "requestType": "raw",
+    "queries": [
+      {
+        "type": "builder_query",
+        "spec": {
+          "name": "A",
+          "stepInterval": 0,
+          "signal": "traces",
+          "source": "",
+          "aggregations": null,
+          "disabled": false,
+          "filter": {
+            "expression": "bullmq.queue.operation = 'process' AND bullmq.queue.name != 'rpc' AND bullmq.job.scheduler.id NOT EXISTS"
+          },
+          "groupBy": null,
+          "order": [
+            {
+              "key": {
+                "name": "timestamp",
+                "signal": "",
+                "fieldContext": "",
+                "fieldDataType": ""
+              },
+              "direction": "desc"
+            }
+          ],
+          "selectFields": null,
+          "limit": 100,
+          "secondaryAggregations": null,
+          "functions": null,
+          "legend": ""
+        }
+      }
+    ],
+    "selectedFields": [
+      {
+        "name": "timestamp",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "number"
+      },
+      {
+        "name": "service.name",
+        "signal": "traces",
+        "fieldContext": "resource",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "name",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "bullmq.queue.name",
+        "signal": "traces",
+        "fieldContext": "attribute",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "bullmq.job.name",
+        "signal": "traces",
+        "fieldContext": "attribute",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "bullmq.job.id",
+        "signal": "traces",
+        "fieldContext": "attribute",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "duration_nano",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "number"
+      },
+      {
+        "name": "has_error",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "bool"
+      },
+      {
+        "name": "trace_id",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "string"
+      }
+    ],
+    "display": {
+      "maxLines": 0,
+      "fontSize": "",
+      "format": "",
+      "color": ""
+    }
+  }
+}

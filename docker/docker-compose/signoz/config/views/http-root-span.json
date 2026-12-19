@@ -1,0 +1,105 @@
+{
+  "name": "http-root-span",
+  "source": "traces",
+  "schemaVersion": "v2",
+  "spec": {
+    "displayName": "HTTP Root Span",
+    "panelType": "list",
+    "requestType": "raw",
+    "queries": [
+      {
+        "type": "builder_query",
+        "spec": {
+          "name": "A",
+          "stepInterval": 0,
+          "signal": "traces",
+          "source": "",
+          "aggregations": null,
+          "disabled": false,
+          "filter": {
+            "expression": "http.request.method EXISTS AND span.kind_string = 'Server' AND span.parent_span_id = ''"
+          },
+          "groupBy": null,
+          "order": [
+            {
+              "key": {
+                "name": "timestamp",
+                "signal": "",
+                "fieldContext": "",
+                "fieldDataType": ""
+              },
+              "direction": "desc"
+            }
+          ],
+          "selectFields": null,
+          "limit": 100,
+          "secondaryAggregations": null,
+          "functions": null,
+          "legend": ""
+        }
+      }
+    ],
+    "selectedFields": [
+      {
+        "name": "timestamp",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "number"
+      },
+      {
+        "name": "service.name",
+        "signal": "traces",
+        "fieldContext": "resource",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "name",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "http.request.method",
+        "signal": "traces",
+        "fieldContext": "attribute",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "http.route",
+        "signal": "traces",
+        "fieldContext": "attribute",
+        "fieldDataType": "string"
+      },
+      {
+        "name": "http.response.status_code",
+        "signal": "traces",
+        "fieldContext": "attribute",
+        "fieldDataType": "number"
+      },
+      {
+        "name": "duration_nano",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "number"
+      },
+      {
+        "name": "has_error",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "bool"
+      },
+      {
+        "name": "trace_id",
+        "signal": "traces",
+        "fieldContext": "span",
+        "fieldDataType": "string"
+      }
+    ],
+    "display": {
+      "maxLines": 0,
+      "fontSize": "",
+      "format": "",
+      "color": ""
+    }
+  }
+}
